@@ -1,0 +1,55 @@
+{
+  "title": "SkewCornersDiamond: Carry-Positive 2^(-4*sqrt(log2 N)) Skew-Corner Lower Bounds, Bregman Potential Barriers, and End-to-End Formal Verification in Lean 4",
+  "description": "Standalone 8-page manuscript, Lean 4 (v4.33.1 + Mathlib) formalization, and pure-Python exact verification suite for skew-corner-free subsets of [N]^2 and finite abelian groups. Using a 6-line carry-positive summation-by-parts proof on the area-1/2 discrete triangle B_M = {(a, b) : 1 <= a <= M - 1, 0 <= b <= M - 1 - a}, we establish s(N) >= (1 / (4 n M^4)) (M(M-1)/2)^n for all M >= 2, n >= 1, M^n <= N, yielding s(N) >= (1/16) N^2 / (sqrt(log2 N) * 2^(4 sqrt(log2 N))) for all N >= 2^250 and (1/8 - o(1)) asymptotically (C_skew = 4, strictly improving standard product-Behrend 4*sqrt(2) and two-sided zero-carry 4*sqrt(log2 3); raw TeX of Beker arXiv:2402.19169 was not inspected for Beker's exact constant). We also prove the Universal Sink Ceiling |B| <= |G|(|G|+1)/2 with sharp cyclic attainment B_stair(m), a discrete mixed-difference curvature wall (alpha >= 4) with continuous Bregman rigidity, and an exact 2D Symmetric-Bregman Product Wall (mu_2 <= 1/4 for all symmetric positive-definite Q with off-diagonal b >= 0) plus a strongly anisotropic diagonal wall (lambda > 3m). STATUS & TRANSPARENCY NOTE: This repository and preprint were prepared with AI assistance, are not yet peer-reviewed, and are still undergoing final human verification by the author. Trust boundary: all formal theorems pinned in lean/Statements.lean are purely Lean 4.33.1 kernel-verified (leanchecker replayed, zero sorry, standard axioms [propext, Classical.choice, Quot.sound] only), depending solely on the Lean 4 kernel, Mathlib, and inspecting the four-line SkewCornerFree definition; the sharper (1/8 - o(1)) prefactor, Universal Sink Ceiling, B_stair(m), and curvature / 2D Bregman walls in paper/main.pdf are pen-and-paper arguments audited by verify/verify_skew_corners.py and remain subject to human review.",
+  "upload_type": "software",
+  "publication_date": "2026-12-02",
+  "creators": [
+    {
+      "name": "Strijker, Dylan"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "additive combinatorics",
+    "skew-corner-free sets",
+    "Behrend construction",
+    "Bregman divergence",
+    "finite abelian groups",
+    "Lean 4",
+    "Mathlib",
+    "formal verification"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.24733795",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/dhrstrijker/corners-diamond",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "10.5281/zenodo.24733799",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/dhrstrijker/finite-corners-diamond",
+      "relation": "isSupplementTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/dhrstrijker/skew-corners-diamond",
+      "relation": "isIdenticalTo",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ]
+}

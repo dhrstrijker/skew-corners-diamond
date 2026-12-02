@@ -1,0 +1,48 @@
+{
+  "problem": "Skew-corner-free subsets of [N]^2 avoiding (x, y), (x, y + d), (x + d, y') with d != 0",
+  "benchmarks": {
+    "standard_product_behrend": {
+      "digit_area_exact": "1/4",
+      "constant_formula": "4 * sqrt(log2(4)) = 4 * sqrt(2)",
+      "constant_decimal": 5.656854249492381,
+      "note": "Standard product-Behrend digit-area-1/4 benchmark. Beker (Math. Proc. Camb. Phil. Soc. 178(2), 2025; arXiv:2402.19169) proved the first n^2 exp(-O(sqrt(log n))) lower bound via spheres and inner products; we did not inspect the raw TeX source of arXiv:2402.19169 for Beker's exact numerical constant."
+    },
+    "two_sided_zero_carry": {
+      "digit_area_exact": "1/3",
+      "constant_formula": "4 * sqrt(log2(3))",
+      "constant_decimal": 5.035811752988638,
+      "note": "Optimal two-sided zero-carry block |(x'_i - x_i) - (y'_i - y_i)| < M (exact continuous area ceiling 1/3)."
+    }
+  },
+  "carry_positive_triangle": {
+    "name": "B_tri (One-Sided Carry-Positive Triangle)",
+    "digit_set_definition": "B_M = {(a, b) in Z^2 : 1 <= a <= M - 1, 0 <= b <= M - 1 - a}",
+    "digit_count_exact": "M * (M - 1) / 2",
+    "digit_area_exact": "1/2",
+    "shells": [
+      "H(x) = sum_{i=0}^{n-1} x_i^2 = R_1",
+      "G(x, y) = sum_{i=0}^{n-1} x_i * y_i = R_2"
+    ],
+    "exact_finite_lower_bound": "s(N) >= (1 / (4 * n * M^4)) * (M * (M - 1) / 2)^n for all M >= 2, n >= 1 with M^n <= N",
+    "monotone_envelope_at_L250": 0.0673884055,
+    "explicit_non_asymptotic_bound": "s(N) >= (1/16) * N^2 / (sqrt(log2 N) * 2^(4 * sqrt(log2 N))) for all N >= 2^250",
+    "constant_exact": "4",
+    "constant_decimal": 4.0,
+    "asymptotic_lower_bound": "s(N) >= (1/8 - o(1)) * N^2 / (sqrt(log2 N) * 2^(4 * sqrt(log2 N)))",
+    "improvement_over_product_behrend": 1.656854249492381,
+    "improvement_over_two_sided_zero_carry": 1.035811752988638,
+    "lean4_verified": true
+  },
+  "finite_group_construction": {
+    "name": "B_stair on Z_m^n x Z_m^n (sharp attainment of the universal potential-block ceiling; novelty vs finite-group literature unchecked)",
+    "digit_set_definition": "B_stair(m) = {(a, b) in {0..m-1}^2 : a + b <= m - 1}",
+    "digit_count_exact": "m * (m + 1) / 2",
+    "exact_finite_lower_bound": "s(Z_m^n) >= (1 / (4 * n * m^4)) * (m * (m + 1) / 2)^n for all m >= 2, n >= 1",
+    "potential_ceiling_exact": "|B| <= |G| * (|G| + 1) / 2 for every finite abelian group G"
+  },
+  "bregman_walls": {
+    "discrete_curvature_exponent_lower_bound": 4,
+    "two_dimensional_symmetric_Q_density_ceiling": "1/4",
+    "strongly_anisotropic_diagonal_threshold": "lambda > 3 * m"
+  }
+}

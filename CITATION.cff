@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 library, verifier, or manuscript, please cite it as below."
+type: software
+title: "SkewCornersDiamond: Carry-Positive 2^(-4*sqrt(log2 N)) Skew-Corner Lower Bounds, Bregman Potential Barriers, and Lean 4 Verification"
+authors:
+  - family-names: Strijker
+    given-names: Dylan
+date-released: 2026-12-02
+license: MIT
+repository-code: "https://github.com/dhrstrijker/skew-corners-diamond"
+abstract: >-
+  Carry-positive base-M digit triangle lower bounds for skew-corner-free subsets of [N]^2
+  yielding s(N) >= (1 / (4 n M^4)) (M(M-1)/2)^n and explicitly
+  s(N) >= (1/16) N^2 / (sqrt(log2 N) * 2^(4 sqrt(log2 N))) for all N >= 2^250
+  (asymptotically (1/8 - o(1)), C_skew = 4), together with a Universal Sink Ceiling
+  |B| <= |G|(|G|+1)/2 and sharp cyclic staircase B_stair(m), discrete curvature (alpha >= 4)
+  and exact 2D Symmetric-Bregman product walls (mu_2 <= 1/4), and an end-to-end Lean 4
+  (v4.33.1 + Mathlib, leanchecker-replayed) formalization of the carry-positive theorem and
+  explicit N >= 2^250 bound. Prepared with AI assistance; not yet peer-reviewed; formal
+  statements in lean/Statements.lean are kernel-verified while pen-and-paper sections remain
+  under human review.
+keywords:
+  - additive combinatorics
+  - skew-corner-free sets
+  - Behrend construction
+  - Bregman divergence
+  - Lean 4
+  - formal verification
+references:
+  - type: software
+    title: "CornersDiamond: Formalized sqrt(2) Improvement for Corner-Free Sets in [N]^2"
+    authors:
+      - family-names: Strijker
+        given-names: Dylan
+    year: 2026
+    doi: "10.5281/zenodo.24733795"
+    repository-code: "https://github.com/dhrstrijker/corners-diamond"
+  - type: software
+    title: "FiniteCornersDiamond: Elementary (2*sqrt(3))^n Corner-Free Sets in Finite Abelian Groups and Lean 4 Verification"
+    authors:
+      - family-names: Strijker
+        given-names: Dylan
+    year: 2026
+    doi: "10.5281/zenodo.24733799"
+    repository-code: "https://github.com/dhrstrijker/finite-corners-diamond"

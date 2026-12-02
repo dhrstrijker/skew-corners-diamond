@@ -1,0 +1,459 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[a4paper,top=0.54in,bottom=0.54in,left=0.72in,right=0.72in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\linespread{0.94}
+\emergencystretch=3em
+\raggedbottom
+\setlength{\abovedisplayskip}{3.5pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{3.5pt plus 1pt minus 1pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\PP}{\mathbb{P}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\osc}{\operatorname{osc}}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\lb}{\log_2}
+\newcommand{\code}[1]{\textup{\texttt{#1}}}
+
+\title[Carry-positive skew-corner lower bounds and Bregman walls]{Carry-positive digit triangles for skew-corner-free sets:\\ explicit $2^{-4\sqrt{\log_2 N}}$ lower bounds, Bregman potential barriers,\\ and Lean~4 verification}
+\author{Dylan Strijker}
+\date{2 December 2026}
+
+\begin{document}
+
+\begin{abstract}
+A subset $A\subseteq [N]^2=\{0,1,\dots,N-1\}^2\subset\Z^2$ is \emph{skew-corner-free} if it contains no triple $\{(x,y),(x,y+d),(x+d,y')\}$ with $d\in\Z\setminus\{0\}$; let $s(N)$ denote the maximum size of such a set. We give a $6$-line carry-positive base-$M$ proof on the discrete digit triangle $B_M=\{(a,b)\in\Z^2:1\le a\le M-1,\ 0\le b\le M-1-a\}$ (area $1/2$) showing that every quadratic shell $(\sum x_i^2=R_1,\ \sum x_i y_i=R_2)$ is skew-corner-free in $\Z^2$, because positive carries $c_j\in\{0,1\}$ contribute a non-negative summation-by-parts term $2\sum_{j=1}^{n-1} c_j(Mx_{j-1}-x_j)\ge 0$. An elementary Popoviciu--Chebyshev shell count gives
+\[
+  s(N)\ \ge\ \frac{1}{4nM^4}\left(\frac{M(M-1)}{2}\right)^n
+  \qquad(\forall M\ge 2,\ n\ge 1,\ M^n\le N),
+\]
+and optimizing $(M,n)$ via a strictly monotone continuous Bernoulli lower envelope yields
+\[
+  s(N)\ \ge\ \Bigl(\frac{1}{8}-o(1)\Bigr)\frac{N^2}{\sqrt{\lb N}\,2^{4\sqrt{\lb N}}},
+  \quad\text{and}\quad
+  s(N)\ \ge\ \frac{1}{16}\,\frac{N^2}{\sqrt{\lb N}\,2^{4\sqrt{\lb N}}}
+  \ \ (\forall N\ge 2^{250}).
+\]
+The exponent constant $C_{\mathrm{skew}}=4$ strictly improves on standard product-Behrend ($4\sqrt{2}\approx 5.6569$, digit area $1/4$) and optimal two-sided zero-carry ($4\sqrt{\lb 3}\approx 5.0358$, digit area $1/3$).
+
+We then establish sharp structural ceilings explaining why $C_{\mathrm{skew}}=4$ stands as a barrier across the quadratic/Bregman potential framework: (i)~a $4$-line Universal Sink Ceiling $\abs{B}\le \abs{G}(\abs{G}+1)/2$ on every finite abelian group $G$, sharply attained on every cyclic $\Z_m$ by the staircase $B_{\mathrm{stair}}(m)$; (ii)~a discrete mixed-difference curvature wall over $\Z$ forcing shell exponent $\alpha\ge 4$ together with continuous Bregman rigidity in all dimensions; and (iii)~an exact $2$-dimensional Symmetric-Bregman Product Wall proving $\abs{I_x}\le (m-x_1)(m-x_2)$ and $\abs{B}\le (m(m+1)/2)^2$ (continuous density $\mu_2\le 1/4$) for every symmetric positive-definite $Q=\bigl(\begin{smallmatrix}a&b\\b&a\end{smallmatrix}\bigr)$ with $a>b\ge 0$, as well as a strongly anisotropic diagonal wall for $\lambda>3m$. Finally, we verify the carry-positive theorem, the finite-$N$ bound, and the explicit $N\ge 2^{250}$ bound end-to-end in Lean~4 (v4.33.1 + Mathlib, replayed via \texttt{leanchecker}).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and main results}\label{sec:intro}
+
+Let $G$ be an abelian group (written additively). A \emph{skew corner} in $G\times G$ is a triple
+\[
+  \bigl\{(x,y),\ (x,y+d),\ (x+d,y')\bigr\},\qquad x,y,y'\in G,\quad d\in G\setminus\{0\}.
+\]
+A subset $A\subseteq G\times G$ is \emph{skew-corner-free} if it contains no skew corner. For $G=\Z$ and $[N]:=\{0,1,\dots,N-1\}$, we write $s(N)$ for the maximum cardinality of a skew-corner-free subset of $[N]^2$ (forbidding both $d>0$ and $d<0$ in $\Z$), and for a finite abelian group $G$ we write $s(G)$ for the maximum cardinality of a skew-corner-free subset of $G\times G$.
+
+Skew corners were introduced by Pratt~\cite{Pratt} in connection with group-theoretic approaches to matrix multiplication, where a polynomial upper bound $s(N)\le N^{2-c}$ would have ruled out certain families of fast matrix-multiplication constructions. Soon afterward, Beker~\cite{Beker} refuted such power-saving bounds by proving the first Behrend-type lower bound of the form $s(N)\ge N^2\exp(-O(\sqrt{\log N}))$ via spheres and inner products, while also studying upper bounds on skew-corner-free sets.
+
+\smallskip
+\noindent\textbf{Citation hygiene on numerical constants.}
+While Beker~\cite{Beker} proved the first Behrend-type lower bound $s(N)\ge N^2\exp(-O(\sqrt{\log N}))$, we have \emph{not} inspected the raw \LaTeX{} source of \texttt{arXiv:2402.19169} to check the exact numerical exponent constant proved there. Accordingly, all strict constant comparisons in this paper are stated cleanly against two explicit benchmarks: standard product-Behrend with digit area $1/4$ ($4\sqrt{2}\approx 5.6569$) and the optimal two-sided zero-carry block $\abs{(x'_i-x_i)-(y'_i-y_i)}<M$ of digit area $1/3$ ($4\sqrt{\lb 3}\approx 5.0358$). We warmly welcome pointers to any sharper published constant in the literature.
+
+\smallskip
+\noindent\textbf{Carry-positive mechanism.}
+In a base-$M$ Behrend construction on $[N]^2$ with digit block $B\subseteq \{0,\dots,M-1\}^2$ and quadratic shell potentials $H(x)=\sum_{i=0}^{n-1}x_i^2$ and $G(x,y)=2\sum_{i=0}^{n-1}x_i y_i$, imposing the two-sided zero-carry condition $\abs{(x'_i-x_i)-(y'_i-y_i)}<M$ restricts the limiting continuous area of $B$ to at most $1/3$ (Theorem~\ref{thm:sink}(1)). Our key observation is that \emph{positive carries help rather than hurt}: if $(x'_i-x_i)-(y'_i-y_i)=Mc_{i+1}-c_i$ with $c_0=c_n=0$ and $c_i\in\{0,1\}$, then summation by parts converts the carry contribution into
+\[
+  2\sum_{j=1}^{n-1} c_j\bigl(Mx_{j-1}-x_j\bigr)\ \ge\ 0
+\]
+whenever every digit satisfies $x_i\ge 1$. Dropping the upper carry constraint enlarges the admissible digit block to the full right triangle of area $1/2$, reducing the exponent constant $4\sqrt{\lb(1/\mathrm{area})}$ from $4\sqrt{\lb 3}\approx 5.0358$ to exactly~$4$.
+
+\begin{theorem}[Carry-positive triangle lower bound in {$[N]^2$}]\label{thm:btri}
+For each integer $M\ge 2$, define the discrete digit triangle
+\[
+  B_M\ :=\ \bigl\{(a,b)\in\Z^2:\ 1\le a\le M-1,\ 0\le b\le M-1-a\bigr\},
+  \qquad \abs{B_M}\ =\ \frac{M(M-1)}{2}.
+\]
+For $n\ge 1$, let $X(B_M,n)\subseteq[0,M^n)^2$ be the set of integer pairs $(x,y)=(\sum_{i=0}^{n-1}x_i M^i,\sum_{i=0}^{n-1}y_i M^i)$ with $(x_i,y_i)\in B_M$ for all $0\le i\le n-1$, and for $R_1,R_2\in\Z$ define the potential shell
+\[
+  A_{M,n}(R_1,R_2)\ :=\ \Bigl\{(x,y)\in X(B_M,n):\ \sum_{i=0}^{n-1}x_i^2=R_1,\ \sum_{i=0}^{n-1}x_i y_i=R_2\Bigr\}.
+\]
+Then:
+\begin{enumerate}
+\item \emph{(Zero skew corners.)} For every $M\ge 2$, $n\ge 1$, and $(R_1,R_2)\in\Z^2$, the shell $A_{M,n}(R_1,R_2)$ is skew-corner-free in $\Z^2$ (for both $d>0$ and $d<0$). Moreover, the lower cutoff $x_i\ge 1$ is sharp: allowing $x_i=0$ at $M=4,n=2$ creates $3$ skew corners.
+\item \emph{(Exact finite-$N$ bound.)} For every $N\ge 2$ and all $M\ge 2$, $n\ge 1$ with $M^n\le N$,
+\begin{equation}\label{eq:finite-N}
+  s(N)\ \ge\ \frac{1}{4nM^4}\left(\frac{M(M-1)}{2}\right)^n.
+\end{equation}
+\item \emph{(Explicit and asymptotic $C_{\mathrm{skew}}=4$ bound.)} Choosing $n:=\lceil 2\sqrt{\lb N}\rceil$ and $M:=\lfloor N^{1/n}\rfloor$ yields
+\begin{equation}\label{eq:explicit-N}
+  s(N)\ \ge\ \Bigl(\frac{1}{8}-o(1)\Bigr)\frac{N^2}{\sqrt{\lb N}\cdot 2^{4\sqrt{\lb N}}},
+  \quad\text{and}\quad
+  s(N)\ \ge\ \frac{1}{16}\,\frac{N^2}{\sqrt{\lb N}\cdot 2^{4\sqrt{\lb N}}}
+  \ \ (\forall N\ge 2^{250}).
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Base-$M$ digit block & Area $\mu_1$ & Exponent $4\sqrt{\lb(1/\mu_1)}$ & vs.\ baseline & Status \\
+\midrule
+Standard product-Behrend & $1/4$ & $4\sqrt{2}\approx 5.6569$ & --- & Baseline benchmark \\
+Two-sided zero-carry & $1/3$ & $4\sqrt{\lb 3}\approx 5.0358$ & $-0.6210$ ($-11.0\%$) & Optimal zero-carry (Thm~\ref{thm:sink}) \\
+Carry-positive $B_M$ (Thm~\ref{thm:btri}) & $1/2$ & $\mathbf{4.0000}$ & $\mathbf{-1.6569}$ ($\mathbf{-29.3\%}$) & Lean~4 verified (Thm~\ref{thm:lean}) \\
+\bottomrule
+\end{tabular}
+\caption{Base-$M$ digit areas and resulting $2^{-C\sqrt{\lb N}}$ skew-corner lower-bound exponents.}
+\label{tab:exponents}
+\end{table}
+
+Next we determine the exact density ceiling of single-block potential-certified sets on arbitrary finite abelian groups and on $[0,1)^2$. Call $B\subseteq G\times G$ \emph{potential-certified skew-corner-free} if there exist $h:G\to\R$ and $g:B\to\R$ such that
+\begin{equation}\label{eq:pot-cert}
+  h(x+d)-h(x)-\bigl(g(x,y+d)-g(x,y)\bigr)\ >\ 0
+  \qquad\forall (x,y),(x,y+d),(x+d,y')\in B\ \ (d\neq 0).
+\end{equation}
+
+\begin{theorem}[Universal sink ceiling and sharp cyclic attainment]\label{thm:sink}
+The following ceilings and sharp attainments hold for potential-certified blocks:
+\begin{enumerate}
+\item \emph{(Universal Sink Ceiling.)} For every finite abelian group $G$ of order $m$ and every potential-certified block $B\subseteq G\times G$, $\abs{B}\le m(m+1)/2$.
+In the continuous unit square $[0,1)^2$, every measurable block $B$ obeying the one-sided carry-positive condition $(x+y')-(x'+y)<1$ has $\mathrm{area}(B)\le 1/2$ (sharply attained by $B_{\mathrm{tri}}$), while every block obeying the two-sided zero-carry condition $\abs{(x'-x)-(y'-y)}<1$ has $\mathrm{area}(B)\le 1/3$.
+\item \emph{(Sharp cyclic attainment $B_{\mathrm{stair}}$.)} For every $m\ge 2$, the staircase
+\[
+  B_{\mathrm{stair}}(m)\ :=\ \bigl\{(a,b)\in\{0,\dots,m-1\}^2:\ a+b\le m-1\bigr\},
+  \qquad \abs{B_{\mathrm{stair}}(m)}\ =\ \frac{m(m+1)}{2},
+\]
+is potential-certified on $\Z_m\times\Z_m$ by $h(a)=a^2$ and $g(a,b)=2ab$ (gain $\ge 1$). Hence for every $m\ge 2$ and $n\ge 1$,
+\[
+  s(\Z_m^n)\ \ge\ \frac{1}{4nm^4}\left(\frac{m(m+1)}{2}\right)^n
+  \qquad\Bigl(\text{e.g., }\ge \frac{6^n}{324n}\text{ in }\F_3^n,\ \ge\frac{15^n}{2500n}\text{ in }\F_5^n\Bigr).
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Finite-group novelty note]\label{rem:bstair-novelty}
+At $m=2$, $B_{\mathrm{stair}}(2)$ yields the disjoint-support Hamming shell ($\sum x_i=k$, $x_i y_i=0$), giving $s(\F_2^n)\ge 3^n/\mathrm{poly}(n)$. Whether the general-$m$ cyclic attainment $m(m+1)/2$ is already implicit in existing finite-group skew-corner literature has not been exhaustively checked.
+\end{remark}
+
+A natural attempt to beat $C_{\mathrm{skew}}=4$ is either to reduce the shell-count exponent below $\alpha=4$ via a flatter potential, or to lift to a $2$-dimensional digit block $B\subseteq [0,M)^2\times [0,M)^2$ (where $N=M^{2n}$ yields $C_{\mathrm{skew}}=2\sqrt{(\alpha/2)\lb(1/\mu_2)}$, so breaking $4$ at $\alpha=4$ requires limiting density $\mu_2>1/4$, whereas Theorem~\ref{thm:sink}(1) on $G=\Z_m^2$ only caps $\mu_2\le 1/2$). The next two theorems close both routes within the Bregman/potential framework.
+
+\begin{theorem}[Discrete curvature and Bregman rigidity]\label{thm:curvature}
+The following curvature barriers govern potential-certified skew-corner-free blocks:
+\begin{enumerate}
+\item \emph{(Discrete curvature over $\Z$, $\alpha\ge 4$.)} Let $M\ge 2$ and let $B\subseteq [M]^2$ be certified by integer potentials $h:[M]\to\Z$ and $g:[M]^2\to\Z$ obeying
+\[
+  \Delta(x,y,v)\ :=\ \bigl(h(x+v)-h(x)\bigr)-\bigl(g(x,y+v)-g(x,y)\bigr)\ \ge\ 1
+\]
+for every zero-carry skew corner $(x,y),(x,y+v),(x+v,y')\in B$ ($v\in\Z\setminus\{0\}$). If $B$ contains a grid rectangle $[a_1,a_2]\times[b_1,b_2]$ of widths $w_1=a_2-a_1\ge 1$ and $w_2=b_2-b_1\ge 1$, then
+\begin{align*}
+  g(x+1,y+1)-g(x+1,y)-g(x,y+1)+g(x,y)\ &\ge\ 2 \quad\forall (x,y)\in[a_1,a_2-1]\times[b_1,b_2-1],\\
+  h(x+2)-2h(x+1)+h(x)\ &\ge\ 2 \quad\forall x\in[a_1,a_2-2],
+\end{align*}
+and consequently $\osc(g)\ge w_1 w_2$ and $\osc(h)\ge \lfloor w_1^2/4\rfloor$. In particular, if $B$ contains a $\delta M\times\delta M$ rectangle, then $\osc(h)\cdot\osc(g)\ge (\frac{1}{4}\delta^4-o(1))M^4$, forcing shell exponent $\alpha\ge 4$.
+\item \emph{(Continuous Bregman rigidity.)} For any $d\ge 1$, open $U\subseteq[0,1)^d\times[0,1)^d$, and $h\in C^2(\pi_X(U))$, $g\in C^2(U)$ satisfying $\Delta(x,y,v)\ge 0$ for all $(x,y)\in U$ and sufficiently small $v\in\R^d$: we have $\nabla_y g(x,y)=\nabla h(x)$ (so $g(x,y)=\ip{\nabla h(x)}{y}+c(x)$ on each connected component of the fiber $I_x$), $\nabla^2 h(x)\succeq 0$, and for every torus wrap $y'-y=x'-x-k$ ($k\in\Z^d$) within a connected component of $I_x$,
+\[
+  \Delta(x,x',k)\ =\ D_h(x'\|x)+\ip{\nabla h(x)}{k},
+  \qquad D_h(x'\|x):=h(x')-h(x)-\ip{\nabla h(x)}{x'-x}.
+\]
+\end{enumerate}
+\end{theorem}
+
+For any positive-definite $2\times 2$ matrix $Q$, define the quadratic Bregman potentials $h_Q(x)=x^T Q x$ and $g_Q(x,y)=2x^T Q y$. Given $m\ge 1$ and $x=(x_1,x_2)\in\{0,\dots,m-1\}^2$, call a fiber $I_x\subseteq\{0,\dots,m-1\}^2$ \emph{torus-$Q$-valid} (with full projection $\pi_X(B)=\{0,\dots,m-1\}^2$) if for all distinct $y,y'\in I_x$, setting $dy=y'-y$ and writing $k_r\in\{-1,0,1\}$ for the unique wrap with $x'_r:=x_r+dy_r+k_r m\in\{0,\dots,m-1\}$ and $dx:=x'-x$, we have
+\begin{equation}\label{eq:delta-Q}
+  \Delta_Q(x,dy)\ :=\ dx^T Q\,dx + 2m\,(Qx)^T k\ >\ 0.
+\end{equation}
+
+\begin{theorem}[2D Bregman and anisotropic walls]\label{thm:2d-wall}
+For the quadratic Bregman potentials $h_Q(x)=x^T Qx$ and $g_Q(x,y)=2x^T Qy$:
+\begin{enumerate}
+\item \emph{(Symmetric positive-definite $Q$ with $b\ge 0$.)} Let $Q=\bigl(\begin{smallmatrix}a&b\\b&a\end{smallmatrix}\bigr)$ with $a>b\ge 0$ (including $Q=I_2$). For every integer $m\ge 1$ and every $x=(x_1,x_2)\in [m]^2$, every torus-$Q$-valid fiber $I_x$ obeys
+\[
+  \abs{I_x}\ \le\ (m-x_1)(m-x_2),
+  \qquad
+  \abs{B}\ =\ \sum_{x\in[0,m-1]^2}\abs{I_x}\ \le\ \left(\frac{m(m+1)}{2}\right)^2.
+\]
+Continuously on $[0,1)^2$, every Lebesgue-measurable fiber $I_x$ obeying $\Delta_Q(x,y'-y)>0$ for all distinct $y,y'\in I_x$ satisfies $\lambda_2(I_x)\le (1-x_1)(1-x_2)$ and $\lambda_4(B)\le 1/4$.
+\item \emph{(Strongly anisotropic diagonal $Q$.)} For $Q=\operatorname{diag}(1,\lambda)$ with $\lambda>3m$, every $m\ge 1$, and every $x=(x_1,x_2)\in\{0,\dots,m-1\}^2$, every torus-$Q$-valid fiber $I_x$ obeys $\abs{I_x}\le (m-x_1)(m-x_2)$, hence $\abs{B}\le (m(m+1)/2)^2$.
+\end{enumerate}
+\end{theorem}
+
+Finally, we formally verify the entire carry-positive proof of Theorem~\ref{thm:btri} end-to-end in Lean~4.
+
+\begin{theorem}[Lean~4 kernel-verified core]\label{thm:lean}
+The following statements are formally verified in the standalone Lean~4 library \code{SkewCorners} (Lean~4.33.1 + Mathlib, zero \code{sorry}, zero \code{decide}/\code{native\_decide}, standard axioms only, replayed through \code{leanchecker}):
+\begin{enumerate}
+\item \code{triShell\_\allowbreak skewCornerFree}: for all $M\ge 2$ and $n,R_1,R_2\in\N$, the shell $A_{M,n}(R_1,R_2)$ is \code{SkewCornerFree} (over all nonzero integer shifts $d\in\Z\setminus\{0\}$).
+\item \code{skew\_corners\_\allowbreak finite\_bound}: the exact finite-$N$ inequality~\eqref{eq:finite-N} for all $M\ge 2$, $n\ge 1$, $M^n\le N$.
+\item \code{skew\_corners\_\allowbreak explicit\_bound}: the explicit bound $s(N)\ge \frac{1}{16}N^2/(\sqrt{\lb N}\cdot 2^{4\sqrt{\lb N}})$ for all $N\ge 2^{250}$.
+\item \code{skew\_corners\_\allowbreak asymptotic}, \code{beats\_e9\_\allowbreak exponent}, \code{beats\_beker\_\allowbreak exponent}, and \code{beats\_e9\_\allowbreak asymptotic}: for every $\varepsilon>0$, $s(N)\ge N^2/2^{(4+\varepsilon)\sqrt{\lb N}}$ for all sufficiently large $N$; $4<4\sqrt{\lb 3}$; $4<4\sqrt{2}$; and strict asymptotic domination over $N^2/2^{(4\sqrt{\lb 3})\sqrt{\lb N}}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{remark}[Status, transparency, and trust boundary]\label{rem:status}
+This preprint and accompanying repository were prepared with AI assistance, have not yet been peer-reviewed, and are still undergoing final human verification by the author. We separate our claims along a clear trust boundary:
+\begin{itemize}
+\item \emph{Kernel-verified core (Theorem~\ref{thm:lean}):} Theorem~\ref{thm:btri}(1)--(2), the explicit $1/16$ bound for $N\ge 2^{250}$, and the asymptotic exponent inequalities pinned in \code{lean/\allowbreak Statements.lean} are checked purely by the Lean~4.33.1 kernel (replayed via \code{leanchecker}, standard axioms \code{propext}, \code{Classical.choice}, and \code{Quot.sound} only). Their validity depends solely on the Lean~4 kernel, Mathlib, and inspecting the four-line definition \code{SkewCornerFree} in \code{lean/\allowbreak SkewCorners/\allowbreak Defs.lean}---not on human review of the prose.
+\item \emph{Pen-and-paper and Python-audited results:} the sharper $(\frac{1}{8}-o(1))$ asymptotic prefactor via $\Phi(L)$ in Theorem~\ref{thm:btri}(3), the Universal Sink Ceiling and $B_{\mathrm{stair}}$ (Theorem~\ref{thm:sink}), the curvature and 2D Bregman walls (Theorems~\ref{thm:curvature} and~\ref{thm:2d-wall}), and the empirical ledger (Section~\ref{sec:walls}) are pen-and-paper proofs audited by our standalone script \code{verify/\allowbreak verify\_skew\_corners.py} and remain subject to human review. Feedback, error reports, and pointers to related prior literature are warmly welcomed.
+\end{itemize}
+\end{remark}
+
+\section{Proof of Theorem~\ref{thm:btri}: carry-positive digit triangles}\label{sec:btri}
+
+\begin{proof}[Proof of Theorem~\ref{thm:btri}]
+\emph{(1) Carry-positive skew-corner elimination.}
+Suppose $(x,y)$, $(x,y^{(2)})$, and $(x^{(3)},y')$ lie in $A_{M,n}(R_1,R_2)$ and satisfy $x^{(3)}-x=d=y^{(2)}-y$ for some $d\in\Z$, with base-$M$ digit pairs $(x_i,y_i)$, $(x_i,y'_i)$, $(x'_i,y''_i)\in B_M$ ($0\le i\le n-1$). By uniqueness of base-$M$ representations, $(x,y)$ and $(x,y^{(2)})$ share the same $x$-digits $x_i$, and
+\[
+  \sum_{i=0}^{n-1}\bigl((x'_i-x_i)-(y'_i-y_i)\bigr)M^i
+  \ =\ (x^{(3)}-x)-(y^{(2)}-y)\ =\ 0.
+\]
+Set $c_0:=0$ and recursively $c_{i+1}:=\frac{(x'_i-x_i)-(y'_i-y_i)+c_i}{M}$ for $0\le i\le n-1$. By induction on $i$, each $c_i$ is an integer (indeed $c_k=-\sum_{i=k}^{n-1}((x'_i-x_i)-(y'_i-y_i))M^{i-k}$) with $c_0=c_n=0$ and
+\[
+  (x'_i-x_i)-(y'_i-y_i)\ =\ Mc_{i+1}-c_i \qquad(0\le i\le n-1).
+\]
+We show by induction that $c_i\in\{0,1\}$ for all $0\le i\le n$. The base case $c_0=0$ holds. Assuming $c_i\in\{0,1\}$, membership of $(x'_i,y''_i),(x_i,y_i),(x_i,y'_i)$ in $B_M$ implies $1\le x_i,x'_i\le M-1$, $0\le y_i,y'_i\le M-2$, and $1\le x_i+y'_i\le M-1$. Therefore
+\begin{align*}
+  Mc_{i+1}\ &=\ (x'_i+y_i)-(x_i+y'_i)+c_i\ \ge\ (1+0)-(M-1)+0\ =\ -(M-2)\ >\ -M,\\
+  Mc_{i+1}\ &=\ (x'_i+y_i)-(x_i+y'_i)+c_i\ \le\ (M-1)+(M-2)-1+1\ =\ 2M-3\ <\ 2M,
+\end{align*}
+forcing the integer $c_{i+1}$ into $\{0,1\}$.
+
+Because all three points lie in the shell $A_{M,n}(R_1,R_2)$, we have $\sum(x'_i)^2=\sum x_i^2=R_1$ and $\sum x_i y'_i=\sum x_i y_i=R_2$. Combining $(R_1-R_1)-2(R_2-R_2)=0$ with summation by parts ($c_0=c_n=0$) gives
+\begin{align*}
+  0\ &=\ \sum_{i=0}^{n-1}\Bigl((x'_i)^2-x_i^2-2x_i(y'_i-y_i)\Bigr)
+     \ =\ \sum_{i=0}^{n-1}(x'_i-x_i)^2 + 2\sum_{i=0}^{n-1} x_i\bigl((x'_i-x_i)-(y'_i-y_i)\bigr)\\
+     &=\ \sum_{i=0}^{n-1}(x'_i-x_i)^2 + 2\sum_{i=0}^{n-1} x_i(Mc_{i+1}-c_i)
+     \ =\ \sum_{i=0}^{n-1}(x'_i-x_i)^2 + 2\sum_{j=1}^{n-1} c_j\bigl(Mx_{j-1}-x_j\bigr).
+\end{align*}
+For every $1\le j\le n-1$, the bounds $x_{j-1}\ge 1$ and $x_j\le M-1$ give $Mx_{j-1}-x_j\ge M-(M-1)=1>0$; together with $c_j\ge 0$, every summand is non-negative. Thus $x'_i=x_i$ for all $i$ (and $c_j=0$ for all $j$), forcing $x^{(3)}=x$ and $d=0$. Notice that no sign assumption on $d$ is ever used.
+
+To see the sharpness of $x_i\ge 1$, enlarging $B_4$ by allowing $a=0$ produces the skew corner $\{(4,3),(4,0),(1,0)\}$ at $M=4,n=2$ (with $d=-3$, base-$4$ digits $(0,3),(1,0)$; $(0,0),(1,0)$; $(1,0),(0,0)$, all in shell $R_1=1,R_2=0$, and $c_1=+1$ multiplying $4\cdot 0-1=-1<0$).
+
+\smallskip
+\noindent\emph{(2) Popoviciu--Chebyshev shell count.}
+Let $(X_i,Y_i)_{i=0}^{n-1}$ be i.i.d.\ uniform on $B_M$, and set $S_1:=\sum_{i=0}^{n-1}X_i^2$ and $S_2:=\sum_{i=0}^{n-1}X_i Y_i$. Since $X_i^2\in[0,M^2]$ and $X_i Y_i\in[0,M^2/4]$ (by AM--GM on $X_i+Y_i\le M-1$), Popoviciu's inequality ($\Var(Z)\le (b-a)^2/4$ for $Z\in[a,b]$) yields
+\[
+  \Var(S_1)\ \le\ \frac{1}{4}nM^4\ =:\ \bar{\sigma}_1^2,
+  \qquad
+  \Var(S_2)\ \le\ \frac{1}{64}nM^4\ =:\ \bar{\sigma}_2^2.
+\]
+By Chebyshev's inequality and a union bound,
+\[
+  \PP\Bigl[\abs{S_1-\E[S_1]}< 2\bar{\sigma}_1\ \text{ and }\ \abs{S_2-\E[S_2]}< 2\bar{\sigma}_2\Bigr]
+  \ \ge\ 1-\frac{\Var(S_1)}{4\bar{\sigma}_1^2}-\frac{\Var(S_2)}{4\bar{\sigma}_2^2}\ \ge\ \frac{1}{2}.
+\]
+The number of integer shell pairs $(R_1,R_2)$ in this box is at most
+\[
+  (4\bar{\sigma}_1+1)(4\bar{\sigma}_2+1)
+  \ =\ \bigl(2\sqrt{n}\,M^2+1\bigr)\Bigl(\tfrac{1}{2}\sqrt{n}\,M^2+1\Bigr)
+  \ =\ nM^4+\tfrac{5}{2}\sqrt{n}\,M^2+1\ \le\ 2nM^4
+\]
+for all $M\ge 2$ and $n\ge 1$ (since $\sqrt{n}\le n$ and $M^2\le \frac{1}{4}M^4$ give $\frac{5}{2}\sqrt{n}\,M^2+1\le(\frac{5}{8}+\frac{1}{16})nM^4<nM^4$). Because base-$M$ encoding $B_M^n\to X(B_M,n)\subseteq[0,M^n)^2\subseteq[N]^2$ is injective, pigeonhole selects a shell $A_{M,n}(R_1,R_2)$ of cardinality at least $\frac{\frac{1}{2}\abs{B_M}^n}{2nM^4}=\frac{1}{4nM^4}(\frac{M(M-1)}{2})^n$.
+
+\smallskip
+\noindent\emph{(3) Strictly monotone Bernoulli lower envelope.}
+Let $L:=\lb N\ge 250$, $u:=\sqrt{L}\ge\sqrt{250}>15.81$, $n:=\lceil 2u\rceil=2u+\theta$ ($\theta\in[0,1)$), $r:=2^{L/n}=N^{1/n}$, and $M:=\lfloor r\rfloor$. Define $g(u):=u^2/(2u+1)$ and $r_*(L):=2^{g(u)}$.
+Since $2u\le n<2u+1$, we have $r>r_*(L)\ge r_*(250)\approx 202.72$, so $M\ge 202\ge 2$ and $M^n\le r^n=N$. Moreover $M>r-1=r(1-1/r)$, $1-1/M>1-\frac{1}{r-1}$, and
+\[
+  M^4\cdot 2^n\ \le\ 2^{\frac{4L}{n}+n}\ =\ 2^{4u+\frac{(n-2u)^2}{n}}\ =\ 2^{4u+\frac{\theta^2}{n}}\ <\ 2^{4u+\frac{1}{2u}}.
+\]
+Rewriting~\eqref{eq:finite-N} as $\frac{(M/r)^{2n}(1-1/M)^n N^2}{4nM^4 2^n}$ and applying Bernoulli's inequality $(1-x)^k\ge 1-kx$ ($x\in[0,1]$, $k\ge 1$) together with $r>r_*(L)$ and $n<2u+1$ yields
+\[
+  s(N)\ \ge\ \frac{(1-1/r)^{2n}\bigl(1-\frac{1}{r-1}\bigr)^n 2^{-1/n}}{4(n/u)}\cdot\frac{N^2}{\sqrt{L}\cdot 2^{4\sqrt{L}}}
+  \ \ge\ \Phi(L)\cdot\frac{N^2}{\sqrt{L}\cdot 2^{4\sqrt{L}}},
+\]
+where the continuous lower envelope is
+\[
+  \Phi(L)\ :=\ \frac{\Bigl(1-\frac{4u+2}{r_*(L)}\Bigr)\Bigl(1-\frac{2u+1}{r_*(L)-1}\Bigr)2^{-\frac{1}{2u}}}{4\bigl(2+\frac{1}{u}\bigr)}.
+\]
+On $[250,\infty)$ ($u\ge\sqrt{250}>15.81$), we have $g'(u)=\frac{2u(u+1)}{(2u+1)^2}>\frac{4}{9}$, so
+\[
+  \frac{d}{du}\ln r_*(L)\ =\ (\ln 2)\,g'(u)\ >\ 0.308\ >\ 0.064\ >\ \frac{2}{2u+1}\ =\ \frac{d}{du}\ln(2u+1).
+\]
+Hence $\frac{2u+1}{r_*(L)}$ and $\frac{2u+1}{r_*(L)-1}$ are strictly decreasing on $[250,\infty)$, so both numerator parentheses are positive and strictly increasing; likewise $2^{-1/(2u)}$ is strictly increasing and $4(2+1/u)$ is strictly decreasing. Thus $\Phi(L)$ is strictly increasing on $[250,\infty)$, with $\lim_{L\to\infty}\Phi(L)=\frac{1}{8}$ and endpoint value $\Phi(250)=0.0673884\ldots>\frac{1}{16}=0.0625$, establishing~\eqref{eq:explicit-N}.
+\end{proof}
+
+\section{Universal sink ceiling and sharp cyclic attainment}\label{sec:sink}
+
+\begin{proof}[Proof of Theorem~\ref{thm:sink}]
+\emph{(1) Universal Sink Ceiling.}
+Let $\pi_X(B)=\{x_1,\dots,x_r\}\subseteq G$ be the non-empty vertical fibers $I_{x_k}:=\{y\in G:(x_k,y)\in B\}$, ordered so that $h(x_1)\le h(x_2)\le\dots\le h(x_r)$. For each $k\in\{1,\dots,r\}$, choose $y_k^*\in\arg\min_{y\in I_{x_k}} g(x_k,y)$. For any $1\le j<k$, set $d:=x_j-x_k\neq 0$. If $y_k^*+d\in I_{x_k}$, then $(x_k,y_k^*),(x_k,y_k^*+d),(x_j,y')\in B$ would violate~\eqref{eq:pot-cert} because
+\[
+  h(x_j)-h(x_k)-\bigl(g(x_k,y_k^*+d)-g(x_k,y_k^*)\bigr)\ \le\ 0-0\ =\ 0.
+\]
+Hence the $k-1$ distinct elements $\{y_k^*+x_j-x_k:1\le j<k\}$ are all absent from $I_{x_k}$, giving $\abs{I_{x_k}}\le m-(k-1)$ and therefore $\abs{B}\le\sum_{k=1}^m(m+1-k)=\frac{m(m+1)}{2}$.
+
+For the continuous $1$-dimensional ceilings on measurable $B\subseteq[0,1)^2$, write $x_{\min}:=\inf\pi_X(B)$, $x_{\max}:=\sup\pi_X(B)$, and $D_x:=\sup I_x-\inf I_x\ge \lambda_1(I_x)$. Under the one-sided carry-positive condition $(x+y')-(x'+y)<1$, sending $x'\to x_{\min}$, $y'\to\sup I_x$, and $y\to\inf I_x$ forces $D_x\le 1-(x-x_{\min})$, whence
+\[
+  \mathrm{area}(B)\ \le\ \int_{x_{\min}}^1 (1-x+x_{\min})\,dx\ \le\ \int_0^1 (1-x)\,dx\ =\ \frac{1}{2}.
+\]
+Under the two-sided zero-carry condition $\abs{(x'-x)-(y'-y)}<1$, sending $x'\to x_{\max}$ additionally forces $D_x\le 1-(x_{\max}-x)$. Writing $L:=x_{\max}-x_{\min}\in[0,1]$,
+\[
+  \mathrm{area}(B)\ \le\ \int_0^L \min(1-L+t,\,1-t)\,dt\ =\ L-\frac{3}{4}L^2\ \le\ \frac{1}{3},
+\]
+with equality at $L=2/3$.
+
+\smallskip
+\noindent\emph{(2) Sharp cyclic attainment $B_{\mathrm{stair}}(m)$.}
+Take any $(x,y),(x,y^{(2)}),(x^{(3)},y')\in B_{\mathrm{stair}}(m)^n$ forming a skew corner in $\Z_m^n\times\Z_m^n$. In each coordinate $i\in\{0,\dots,n-1\}$, lifting digits to $\{0,\dots,m-1\}$ gives $(x'_i-x_i)-(y'_i-y_i)=m q_i$ for an integer $q_i$. Since $x'_i+y_i\ge 0$ and $x_i+y'_i\le m-1$, we have $mq_i=(x'_i+y_i)-(x_i+y'_i)\ge -(m-1)>-m$, so $q_i\ge 0$. Because $x_i\ge 0$ as well,
+\[
+  (x'_i)^2-x_i^2-2x_i(y'_i-y_i)\ =\ (x'_i-x_i)^2 + 2x_i m q_i\ \ge\ (x'_i-x_i)^2\ \ge\ 0.
+\]
+At $n=1$, every non-trivial skew corner ($x'_0\neq x_0$) has gain at least $1$, certifying~\eqref{eq:pot-cert} with $h(a)=a^2$ and $g(a,b)=2ab$. For general $n\ge 1$, summing over $i=0,\dots,n-1$ on any shell $(\sum x_i^2=R_1,\ \sum x_i y_i=R_2)$ forces $0\ge\sum(x'_i-x_i)^2\ge 0$, hence $x'_i=x_i$ for all $i$ and $d=0$ in $\Z_m^n$. The identical Popoviciu--Chebyshev calculation of Theorem~\ref{thm:btri}(2) selects a shell of size at least $\frac{1}{4nm^4}(\frac{m(m+1)}{2})^n$.
+\end{proof}
+
+\begin{remark}[Characteristic-$2$ obstruction]
+In characteristic $2$ ($G=\F_2^d$), every nonzero shift satisfies $d=-d$, so adding~\eqref{eq:pot-cert} for $(x,y,d)$ and $(x,y+d,d)$ cancels $g$ identically and yields $2(h(x+d)-h(x))>0$. Exhaustive checking over all $24$ orderings of $\F_2^2$ confirms an exact potential ceiling of $9=3^2$, matching $B_{\mathrm{stair}}(2)^2$.
+\end{remark}
+
+\section{Structural potential walls: curvature and 2D Bregman barrier}\label{sec:walls}
+
+\begin{proof}[Proof of Theorem~\ref{thm:curvature}]
+\emph{(1) Discrete mixed-difference curvature.}
+Fix $(x,y)\in[a_1,a_2-1]\times[b_1,b_2-1]$. All four corners $(x,y),(x,y+1),(x+1,y),(x+1,y+1)$ lie in $B$. Applying $\Delta(x,y,+1)\ge 1$ and $\Delta(x+1,y+1,-1)\ge 1$ gives
+\begin{align}
+  h(x+1)-h(x)-\bigl(g(x,y+1)-g(x,y)\bigr)\ &\ge\ 1,\label{eq:curv1}\\
+  h(x)-h(x+1)-\bigl(g(x+1,y)-g(x+1,y+1)\bigr)\ &\ge\ 1.\label{eq:curv2}
+\end{align}
+Adding~\eqref{eq:curv1} and~\eqref{eq:curv2} cancels $h$ identically and yields
+\[
+  g(x+1,y+1)-g(x+1,y)-g(x,y+1)+g(x,y)\ \ge\ 2.
+\]
+Summing over all $(x,y)\in[a_1,a_2-1]\times[b_1,b_2-1]$ telescopes to
+\[
+  \bigl(g(a_2,b_2)-g(a_2,b_1)\bigr)+\bigl(g(a_1,b_1)-g(a_1,b_2)\bigr)\ \ge\ 2w_1 w_2,
+\]
+whence $\osc(g)\ge w_1 w_2$.
+
+Next, for any $x\in[a_1,a_2-2]$, applying~\eqref{eq:curv1} at $(x+1,b_1)$ and rearranging~\eqref{eq:curv2} at $(x,b_1)$ gives
+\[
+  h(x+2)-h(x+1)\ \ge\ g(x+1,b_1+1)-g(x+1,b_1)+1,
+  \quad
+  h(x+1)-h(x)\ \le\ g(x+1,b_1+1)-g(x+1,b_1)-1.
+\]
+Subtracting cancels $g$ and yields $h(x+2)-2h(x+1)+h(x)\ge 2$. Therefore the shifted sequence $\tilde{h}(t):=h(a_1+t)-t^2$ ($0\le t\le w_1$) is discretely convex ($\tilde{h}(t+2)-2\tilde{h}(t+1)+\tilde{h}(t)\ge 0$). Put $p:=\lfloor w_1/2\rfloor$ and $q:=\lceil w_1/2\rceil$ ($p+q=w_1$). By discrete convexity of $\tilde{h}$ at $t=p$,
+\[
+  \frac{q\,\tilde{h}(0)+p\,\tilde{h}(w_1)}{w_1}\ \ge\ \tilde{h}(p)
+  \implies
+  \frac{q\,h(a_1)+p\,h(a_2)}{w_1}-h(a_1+p)\ \ge\ \frac{p w_1^2}{w_1}-p^2\ =\ pq\ =\ \Bigl\lfloor\frac{w_1^2}{4}\Bigr\rfloor.
+\]
+Since $\max(h(a_1),h(a_2))-h(a_1+p)\ge \frac{q h(a_1)+p h(a_2)}{w_1}-h(a_1+p)$, we obtain $\osc(h)\ge\lfloor w_1^2/4\rfloor$. Both bounds are sharp to the last integer, attained simultaneously by $h(x)=x(x-w_1)$ and $g(x,y)=2xy-w_2 x-w_1 y$ on $[0,w_1]\times[0,w_2]$.
+
+\smallskip
+\noindent\emph{(2) Continuous Bregman rigidity.}
+Fix $(x,y)\in U$. For every unit vector $u\in S^{d-1}$ and sufficiently small $t>0$, Taylor's theorem applied to $\Delta(x,y,\pm t u)\ge 0$ gives
+\[
+  \pm t\ip{\nabla h(x)-\nabla_y g(x,y)}{u} + \frac{t^2}{2}\,u^T\bigl(\nabla^2 h(x)-\nabla_y^2 g(x,y)\bigr)u + o(t^2)\ \ge\ 0.
+\]
+Dividing by $t\to 0^+$ for both $+u$ and $-u$ forces $\nabla_y g(x,y)=\nabla h(x)$ on $U$. Differentiating in $y$ gives $\nabla_y^2 g(x,y)=0$, and then dividing by $t^2/2\to 0^+$ yields $\nabla^2 h(x)\succeq 0$. Integrating $\nabla_y g(x,\cdot)=\nabla h(x)$ along a path in a connected component of $I_x$ gives $g(x,y')-g(x,y)=\ip{\nabla h(x)}{y'-y}=\ip{\nabla h(x)}{x'-x-k}$, yielding $\Delta(x,x',k)=D_h(x'\|x)+\ip{\nabla h(x)}{k}$.
+\end{proof}
+
+Before proving Theorem~\ref{thm:2d-wall}, note why a naive clique argument fails in 2D: even for $Q=I_2$ at $x=(1,1)$, the cross-diagonal corners $(0,m-1)$ and $(m-1,0)$ \emph{are} mutually compatible in the conflict graph (as $\Delta_{I_2}((1,1),(m-1,1-m))>0$), so the fiber conflict graph is not a product clique. The proof below resolves cross-diagonal interactions via a $1$-dimensional progression partition and an empty-gap bound.
+
+\begin{proof}[Proof of Theorem~\ref{thm:2d-wall}]
+\emph{(1) Discrete 2D Symmetric-Bregman Product Wall.}
+By symmetry of $Q=\bigl(\begin{smallmatrix}a&b\\b&a\end{smallmatrix}\bigr)$, assume without loss of generality that $m-1\ge x_1\ge x_2\ge 0$.
+If $x_1=0$, then $x_2=0$ and $\abs{I_x}\le m^2=(m-x_1)(m-x_2)$.
+If $x_2=0$ and $x_1\ge 1$, then on every horizontal line $y_2=c$, any two points $(y_1,c),(y'_1,c)\in I_x$ with $y'_1-y_1\ge m-x_1$ give $k=(-1,0)$, $dx_1\in[-x_1,-1]$, $dx_2=0$, and $\Delta_Q=a\,dx_1^2-2m a x_1\le a x_1(x_1-2m)<0$, contradiction; thus each horizontal slice has diameter at most $m-x_1-1$ and size at most $m-x_1$, yielding $\abs{I_x}\le m(m-x_1)$.
+
+Assume now $m-1\ge x_1\ge x_2\ge 1$. Partition $\{0,\dots,m-1\}$ into $m-x_1$ arithmetic progressions of step $m-x_1$:
+\[
+  P(u_1)\ :=\ \bigl\{u_1+j(m-x_1)\in[0,m-1]:\ j\ge 0\bigr\},
+  \qquad u_1\in\{0,\dots,m-x_1-1\}.
+\]
+Fix $u_1$, set $S_j:=\{y_2\in[0,m-1]:(u_1+j(m-x_1),y_2)\in I_x\}$, and put $U:=\bigcup_j S_j\subseteq\{0,\dots,m-1\}$.
+\begin{enumerate}
+\item[(i)] \emph{Pairwise disjointness.} If $j_1<j_2$ and $y_2\in S_{j_1}\cap S_{j_2}$, then $dy=((j_2-j_1)(m-x_1),0)$ has $dy_1\ge m-x_1$, so $k=(-1,0)$, $dx_1\in[-x_1,-1]$, $dx_2=0$, and $\Delta_Q=a\,dx_1^2-2m(ax_1+bx_2)\le a x_1^2-2max_1<0$, contradiction. Hence the $S_j$ are pairwise disjoint and $\abs{I_x\cap(P(u_1)\times[0,m-1])}=\abs{U}$.
+\item[(ii)] \emph{Intra-slice diameter.} Within any fixed $S_j$, two points with $y'_2-y_2\ge m-x_2$ yield $dy=(0,y'_2-y_2)$, $k=(0,-1)$, $dx_1=0$, $dx_2\in[-x_2,-1]$, and $\Delta_Q\le ax_2^2-2m(bx_1+ax_2)<0$, contradiction. Hence $\max S_j-\min S_j\le m-x_2-1$.
+\item[(iii)] \emph{Cross-slice inequalities.} Let $j_1<j_2$, $\ell\in S_{j_1}$, $r\in S_{j_2}$, and $d_1:=(j_2-j_1)(m-x_1)\in[m-x_1,m-1]$.
+  \begin{itemize}
+  \item If $\ell<r$, then $r-\ell\le m-x_2-1$: otherwise $dy=(d_1,r-\ell)$ has $k=(-1,-1)$, $dx_1\in[-x_1,-1]$, $dx_2\in[-x_2,-1]$, so
+    \[
+      \Delta_Q\ \le\ a(x_1^2+x_2^2-2mx_1-2mx_2)+2b(x_1 x_2-mx_1-mx_2)\ <\ 0,
+    \]
+    contradiction.
+  \item If $r<\ell$, then $\ell-r\ge x_2+1$: otherwise $1\le \ell-r\le x_2$, so $dy=(d_1,r-\ell)$ has $k_1=-1$, $dx_1\in[-x_1,-1]$, $k_2=0$, $dx_2=-(\ell-r)\in[-x_2,-1]$. Using $x_1\ge x_2$ and $b\ge 0$,
+    \[
+      \Delta_Q\ \le\ a(x_1^2+x_2^2-2mx_1)+2bx_2(x_1-m)\ \le\ 2(ax_1+bx_2)(x_1-m)\ <\ 0,
+    \]
+    contradiction.
+  \end{itemize}
+\item[(iv)] \emph{Empty-gap bound ($\abs{U}\le m-x_2$).} If $U=\emptyset$ this is trivial. Otherwise let $m_U:=\min U$ and $M_U:=\max U$. If $M_U-m_U\le m-x_2-1$, then $\abs{U}\le m-x_2$. Otherwise $M_U-m_U\ge m-x_2$; let $j_0$ be the unique index with $M_U\in S_{j_0}$, and split $U=A\sqcup B$ where $B:=\bigcup_{j\le j_0} S_j$ and $A:=\bigcup_{j>j_0} S_j$. Every $\ell\in B$ satisfies $M_U-\ell\le m-x_2-1$ (by~(ii) if $j=j_0$ and by~(iii) if $j<j_0$), so $c:=\min B\ge M_U-(m-x_2-1)>m_U$; hence $A\neq\emptyset$ and $m_U=\min A<c$. Let $j_1\le j_0$ satisfy $c\in S_{j_1}$. For every $r\in A$ with $r<c$, we have $r\in S_{j_2}$ for some $j_2>j_0\ge j_1$, so~(iii) yields $r\le c-x_2-1$. Thus the $x_2$ consecutive integers $\{c-x_2,\dots,c-1\}\subseteq[m_U,M_U]$ are disjoint from both $A$ and $B$, giving $\abs{U}\le (M_U-m_U+1)-x_2\le m-x_2$.
+\end{enumerate}
+Summing over $u_1\in\{0,\dots,m-x_1-1\}$ gives $\abs{I_x}\le(m-x_1)(m-x_2)$, and summing over $x\in\{0,\dots,m-1\}^2$ gives $\abs{B}\le (m(m+1)/2)^2$.
+
+For the continuous statement on $[0,1)^2$, partition $[0,1)$ into the progressions $P(u_1)=\{u_1+j(1-x_1)\in[0,1):0\le j\le J\}$ for $u_1\in[0,1-x_1)$, where $J:=\lfloor 1/(1-x_1)\rfloor$ is finite. Finiteness of $J$ guarantees that $M_U:=\sup U$ is achieved as $\sup S_{j_0}$ for some $j_0$ and $c:=\inf B$ as $\inf S_{j_1}$ for some $j_1\le j_0$. Taking sequences $y^{(t)}\uparrow M_U$ in $S_{j_0}$ and $z^{(t)}\downarrow c$ in $S_{j_1}$ runs steps~(i)--(iv) verbatim to show that the open interval $(c-x_2,c)\subseteq(m_U,M_U)$ is disjoint from $U$, giving $\lambda_1(U)\le 1-x_2$; integrating over $u_1\in[0,1-x_1)$ by Fubini yields $\lambda_2(I_x)\le(1-x_1)(1-x_2)$ and $\lambda_4(B)\le 1/4$.
+
+\smallskip
+\noindent\emph{(2) Strongly anisotropic diagonal wall ($\lambda>3m$).}
+If $x_2=0$, every horizontal slice $y_2=c$ has $dy_2=0$ and thus diameter at most $m-x_1-1$ (exactly as in~(1)), giving $\abs{I_x}\le m(m-x_1)$. If $x_2\ge 1$ and $y,y'\in I_x$ satisfy $y'_2-y_2\ge m-x_2$, then $k_2=-1$ and $dx_2\in[-x_2,-1]$, so $dx_2^2-2mx_2\le x_2(x_2-2m)\le 1-2m\le -m$. Meanwhile $dx_1^2+2mx_1 k_1\le m^2+2m^2=3m^2<\lambda m$, giving $\Delta_Q=(dx_1^2+2mx_1 k_1)+\lambda(dx_2^2-2mx_2)<3m^2-\lambda m<0$, contradiction. Hence the $y_2$-projection of $I_x$ has diameter at most $m-x_2-1$ (at most $m-x_2$ values), and each fixed $y_2$-slice has at most $m-x_1$ points, giving $\abs{I_x}\le(m-x_1)(m-x_2)$.
+\end{proof}
+
+Beyond the proved regimes of Theorem~\ref{thm:2d-wall}, we audited five additional potential-based mechanisms in \code{verify/verify\_skew\_corners.py} (Table~\ref{tab:negative}); none improves upon $C_{\mathrm{skew}}=4$.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Mechanism tested & Representative verification & Outcome \\
+\midrule
+Negative off-diag.\ $Q=\bigl(\begin{smallmatrix}2&-1\\-1&2\end{smallmatrix}\bigr)$ & Exact MIS all fibers at $m=6$: $343<441$ & Strictly below $Q=I_2$ \\
+Non-full projection $\pi_X\subsetneq\Z_m^2$ & Exact-MIS hill-climb ($m=4$): $\le 100$ ($I_2$), $80$ ($Q_{\mathrm{neg}}$) & Deleting $x$'s never helps \\
+Shifted 1D parabola $(x-c)^2$ & Monotone drop $0.5000$ ($c=0$) $\to 0.3333$ ($c=1/2$) & Optimal uniquely at $c=0$ \\
+Coupled 2-digit carry block & Exact MIS at $M=6$: $225 = (6\cdot 5/2)^2$ & Converges to $\mu_2=1/4$ \\
+Gibbs density $p(x)$ on $[0,1]$ & $H(p)+\int_0^1 p(x)\lb(1-x)\,dx\le \lb\frac{1}{2}=-1$ & Unique opt.\ $p(x)=2(1-x)$ \\
+\bottomrule
+\end{tabular}
+\caption{Audited negative empirical and analytic ledger for potential-based variations beyond Theorem~\ref{thm:2d-wall}.}
+\label{tab:negative}
+\end{table}
+
+\section{Lean~4 formalization architecture and open problems}\label{sec:lean}
+
+The standalone Lean~4 library \code{SkewCorners}\footnote{\url{https://github.com/dhrstrijker/skew-corners-diamond}} (Lean~4.33.1 + Mathlib, $1{,}328$ lines across four modules) verifies Theorem~\ref{thm:lean} end-to-end with zero measure theory and zero external axioms:
+\begin{itemize}
+\item \code{SkewCorners/Defs.lean} ($210$ lines): defines \code{SkewCornerFree A} on \code{Finset ($\N\times\N$)} quantifying over all nonzero integer shifts $d:\Z$, $d\neq 0$ (via exact $\Z$-casts $(x_1:\Z)=(x:\Z)+d$ and $(y_1:\Z)=(y:\Z)+d$, ruling out $\N$-truncating-subtraction bugs and covering both $d>0$ and $d<0$); defines \code{triBlock}, \code{baseVal}, \code{encodePair}, \code{potH}, \code{potG}, \code{triSeqs}, and \code{triShell}; proves \code{card\_triBlock\_real}, \code{baseVal\_injective}, and \code{triShell\_subset\_square}.
+\item \code{SkewCorners/CarryProof.lean} ($254$ lines): defines the explicit tail-sum carry \code{tailCarry M n $\delta$ k}, proves the recurrence $Mc_{k+1}=\delta_k+c_k$ and inductive bounds $c_k\in\{0,1\}$, proves summation by parts \code{sum\_by\_parts\_nonneg}, and deduces \code{triShell\_skewCornerFree}.
+\item \code{SkewCorners/ShellBound.lean} ($415$ lines): proves Popoviciu's inequality, variance additivity over \code{Fintype.piFinset}, Chebyshev filtering, open-interval integer counting, and pigeonhole to establish \code{skew\_corners\_finite\_bound}.
+\item \code{SkewCorners/Asymptotic.lean} ($449$ lines): proves \code{skew\_corners\_\allowbreak explicit\_bound} for all $N\ge 2^{250}$ without differential calculus via $u\ge 15.8$, $r\ge 200\cdot 2^{(u-15.8)/2}$ (using $200^{20}<2^{153}$), $2^{1/31}<103/100$, and exact rational check $c_{\mathrm{num}}/c_{\mathrm{den}}\approx 0.066298\ge 1/16$; then deduces \code{skew\_corners\_\allowbreak asymptotic}, \code{beats\_e9\_\allowbreak exponent} ($4<4\sqrt{\lb 3}$), \code{beats\_beker\_\allowbreak exponent} ($4<4\sqrt{2}$), and \code{beats\_e9\_\allowbreak asymptotic}.
+\end{itemize}
+
+\smallskip
+\noindent\textbf{Verification harness and naming note.}
+The acceptance script \code{lean/check.sh} enforces six stages: (a)~pinned layout and toolchain (\code{v4.33.1}), aborting before any \code{lake} invocation on mismatch; (b)~zero forbidden tokens (\code{sorry}, \code{admit}, \code{decide}, \code{native\_decide}, \code{axiom}, \code{set\_option}, etc.); (c)~warning-free \code{lake build}; (d)~exact \code{\#print axioms} match across all $23$ public declarations in \code{Audit.lean} (\code{propext}, \code{Classical.choice}, \code{Quot.sound} only); (e)~hand-written root-qualified Mathlib type pins in \code{Statements.lean}; and (f)~independent kernel replay of all $4/4$ modules via \code{leanchecker}. An adversarial suite (\code{lean/mutants.sh}) injects $14$ hostile mutations (including $4$ compiling statement-pin weakenings, such as restricting $d\neq 0$ to $d>0$ and weakening $1/16\to 1/32$) and rejects $14/14$. For clarity, \code{beats\_beker\_\allowbreak exponent} certifies $4<4\sqrt{2}$ (standard product-Behrend), and \code{beats\_e9\_\allowbreak exponent}/\code{beats\_e9\_\allowbreak asymptotic} certify comparisons against $4\sqrt{\lb 3}$ (two-sided zero-carry); see Section~\ref{sec:intro} regarding Beker's exact constant in~\cite{Beker}.
+
+\smallskip
+\noindent\textbf{Open problems.}
+\begin{enumerate}
+\item \emph{Breaking $C_{\mathrm{skew}}=4$ beyond potential shells:} Theorems~\ref{thm:sink}, \ref{thm:curvature}, and~\ref{thm:2d-wall} show that $C_{\mathrm{skew}}=4$ cannot be beaten by $1$-dimensional potentials or by $2$-dimensional symmetric positive-definite Bregman blocks. Can a genuinely non-Bregman construction (for instance, an asymmetric lattice/geometric construction analogous to~\cite{CornersDiamond,FiniteCornersDiamond}) achieve $C_{\mathrm{skew}}<4$?
+\item \emph{General $d$-dimensional and asymmetric quadratic forms:} Does the product wall $\mu_d\le 2^{-d}$ hold for every positive-definite $d\times d$ matrix $Q$ in all dimensions $d\ge 2$ (including negative off-diagonal entries, where individual fibers can exceed $(m-x_1)(m-x_2)$ while the sum over $x$ drops)?
+\item \emph{Polynomial factors and small-$N$ threshold:} Can the $(\lb N)^{-1/2}$ factor in~\eqref{eq:explicit-N} be sharpened, or the explicit $1/16$ bound extended well below $N=2^{250}$?
+\item \emph{Exact constant comparison:} Comparing $C_{\mathrm{skew}}=4$ against the exact constant in~\cite{Beker} and any subsequent lower-bound constructions for $s(N)$ and $s(\Z_m^n)$.
+\end{enumerate}
+
+\subsection*{Acknowledgements}
+AI systems (large language models) were used during the exploration of constructions, cross-verification of constants, drafting of prose, and production of the Lean~4 formalization. The author takes full responsibility for all mathematical content.
+
+\begin{thebibliography}{6}
+\bibitem{Beker} A.~Beker, \emph{Sets without skew corners}, Math.\ Proc.\ Cambridge Philos.\ Soc.\ \textbf{178} (2025), no.~2; preprint, arXiv:2402.19169 (2024).
+\bibitem{Pratt} K.~Pratt, \emph{A stronger triangle removal lemma with balance for fast matrix multiplication}, 15th Innovations in Theoretical Computer Science Conference (ITCS~2024), LIPIcs \textbf{287}, 2024.
+\bibitem{CornersDiamond} D.~Strijker, \emph{CornersDiamond: formalized $\sqrt{2}$ improvement for corner-free sets in $[N]^2$}, Zenodo (2026), DOI:\,\href{https://doi.org/10.5281/zenodo.24733795}{\code{10.5281/\allowbreak zenodo.24733795}}; \url{https://github.com/dhrstrijker/corners-diamond}.
+\bibitem{FiniteCornersDiamond} D.~Strijker, \emph{FiniteCornersDiamond: elementary $(2\sqrt{3})^n$ corner-free sets in finite abelian groups and Lean~4 verification}, Zenodo (2026), DOI:\,\href{https://doi.org/10.5281/zenodo.24733799}{\code{10.5281/\allowbreak zenodo.24733799}}; \url{https://github.com/dhrstrijker/finite-corners-diamond}.
+\end{thebibliography}
+
+\end{document}
